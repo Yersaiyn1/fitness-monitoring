@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS "Users" (
     registration_date DATE          NOT NULL DEFAULT CURRENT_DATE,
     password_hash     VARCHAR(255), -- bcrypt hash (migration 0015, Phase 1 auth); NULL = cannot log in
     is_admin          BOOLEAN       NOT NULL DEFAULT FALSE,
+    is_active         BOOLEAN       NOT NULL DEFAULT TRUE,
     daily_step_target     INTEGER   NOT NULL DEFAULT 10000,
     weekly_workout_target INTEGER   NOT NULL DEFAULT 4,
     weekly_minute_target  INTEGER   NOT NULL DEFAULT 150
