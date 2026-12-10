@@ -1,4 +1,4 @@
-<main class="admin-page">
+﻿<main class="admin-page">
   <header class="topbar">
     <a class="brand" routerLink="/admin"><span class="brand-mark">P</span><strong>Pulse <small>ADMIN</small></strong></a>
     <div class="account"><span class="avatar">{{ auth.initials() }}</span><span>{{ auth.accountName() }}</span><button type="button" (click)="logout()">{{ 'Log out' | t }}</button></div>
@@ -6,17 +6,64 @@
 
   <section class="heading">
     <p class="eyebrow">{{ 'ADMINISTRATION' | t }}</p>
+    <h1>{{ 'Admin panel' | t }}</h1>
+    <p>{{ 'Manage member accounts and review trainer applications.' | t }}</p>
+  </section>
+
+  <nav class="admin-tabs" aria-label="{{ 'Admin sections' | t }}" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="activePanel() === 'accounts'" [class.active]="activePanel() === 'accounts'" (click)="selectPanel('accounts')"><span>{{ 'Accounts' | t }}</span><span class="tab-count">{{ users().length }}</span></button>
+    <button type="button" role="tab" [attr.aria-selected]="activePanel() === 'applications'" [class.active]="activePanel() === 'applications'" (click)="selectPanel('applications')"><span>{{ 'Trainer applications' | t }}</span><span class="tab-count">{{ applications().length }}</span></button>
+  </nav>
+
+  @if (activePanel() === 'accounts') {
+  <section class="accounts-section" role="tabpanel" aria-labelledby="accounts-title">
+    <div class="section-heading"><div><p class="eyebrow">{{ 'ACCOUNT MANAGEMENT' | t }}</p><h2 id="accounts-title">{{ 'Accounts' | t }}</h2><p>{{ 'Create, search, edit, and deactivate member accounts.' | t }}</p></div><button type="button" class="approve" (click)="openCreateUser()">+ {{ 'Create account' | t }}</button></div>
+    @if (usersNotice()) { <p class="notice" role="status">{{ usersNotice() | t }}</p> }
+    @if (usersError()) { <p class="error" role="alert">{{ usersError() | t }}</p> }
+    <div class="filters">
+      <label><span>{{ 'Search accounts' | t }}</span><input type="search" [value]="userSearch()" (input)="userSearch.set($any($event.target).value)" (keyup.enter)="loadUsers()" [placeholder]="'Name or email' | t" /></label>
+      <label><span>{{ 'Role' | t }}</span><select [value]="roleFilter()" (change)="roleFilter.set($any($event.target).value)"><option value="all">{{ 'All roles' | t }}</option><option value="member">{{ 'Member' | t }}</option><option value="admin">{{ 'Administrator' | t }}</option><option value="trainer">{{ 'Trainer' | t }}</option></select></label>
+      <label><span>{{ 'Status' | t }}</span><select [value]="activeFilter()" (change)="activeFilter.set($any($event.target).value)"><option value="all">{{ 'All statuses' | t }}</option><option value="active">{{ 'Active' | t }}</option><option value="inactive">{{ 'Inactive' | t }}</option></select></label>
+      <button type="button" class="secondary" (click)="loadUsers()">{{ 'Search' | t }}</button>
+    </div>
+    @if (userFormOpen()) {
+      <form class="user-form" (submit)="$event.preventDefault(); saveUser()">
+        <div class="section-heading"><h3>{{ (editingUserId() === null ? 'Create account' : 'Edit account') | t }}</h3><button type="button" class="secondary" (click)="userFormOpen.set(false)">{{ 'Cancel' | t }}</button></div>
+        <label><span>{{ 'Full name' | t }}</span><input required maxlength="255" [value]="userForm().full_name" (input)="userForm.update(f => ({...f, full_name: $any($event.target).value}))" /></label>
+        <label><span>{{ 'Email' | t }}</span><input required type="email" maxlength="255" [value]="userForm().email" (input)="userForm.update(f => ({...f, email: $any($event.target).value}))" /></label>
+        @if (editingUserId() !== null && users().find(u => u.user_id === editingUserId())?.account_type === 'trainer') {
+          <label><span>{{ 'Training focus' | t }}</span><input [value]="userForm().training_focus" (input)="userForm.update(f => ({...f, training_focus: $any($event.target).value}))" /></label>
+          <label><span>{{ 'Qualification reference' | t }}</span><input required [value]="userForm().qualification_reference" (input)="userForm.update(f => ({...f, qualification_reference: $any($event.target).value}))" /></label>
+        } @else {
+          <label><span>{{ 'Birth date' | t }}</span><input required type="date" [value]="userForm().birth_date" (input)="userForm.update(f => ({...f, birth_date: $any($event.target).value}))" /></label>
+          @if (editingUserId() === null) { <label><span>{{ 'Temporary password' | t }}</span><input required type="password" minlength="8" maxlength="64" [value]="userForm().password" (input)="userForm.update(f => ({...f, password: $any($event.target).value}))" /><small>{{ 'At least 8 characters, including a letter and a number.' | t }}</small></label> }
+          @if (editingUserId() !== null) { <label class="check-field"><input type="checkbox" [checked]="userForm().is_admin" (change)="userForm.update(f => ({...f, is_admin: $any($event.target).checked}))" /><span>{{ 'Administrator role' | t }}</span></label> }
+        }
+        <button type="submit" class="approve">{{ 'Save account' | t }}</button>
+      </form>
+    }
+    @if (usersLoading()) { <p class="loading">{{ 'Loading accountsâ€¦' | t }}</p> }
+    @else if (users().length) {
+      <div class="user-table-wrap"><table class="user-table"><thead><tr><th>{{ 'Name' | t }}</th><th>{{ 'Email' | t }}</th><th>{{ 'Role' | t }}</th><th>{{ 'Status' | t }}</th><th>{{ 'Registered' | t }}</th><th>{{ 'Actions' | t }}</th></tr></thead><tbody>
+        @for (user of users(); track user.user_id) { <tr><td [attr.data-label]="'Name' | t">{{ user.full_name }}</td><td [attr.data-label]="'Email' | t">{{ user.email }}</td><td [attr.data-label]="'Role' | t">{{ (user.account_type === 'trainer' ? 'Trainer' : user.is_admin ? 'Administrator' : 'Member') | t }}</td><td [attr.data-label]="'Status' | t"><span class="account-status" [class.inactive]="!user.is_active">{{ (user.is_active ? 'Active' : 'Inactive') | t }}</span></td><td [attr.data-label]="'Registered' | t">{{ user.registration_date ? (user.registration_date | date:'mediumDate') : '-' }}</td><td [attr.data-label]="'Actions' | t" class="user-actions"><button type="button" class="secondary" (click)="openEditUser(user)">{{ 'Edit' | t }}</button>@if (user.account_type !== 'trainer' && user.user_id !== auth.user()?.id) { <button type="button" class="secondary" [disabled]="userBusyId() === user.user_id" (click)="toggleActive(user)">{{ (user.is_active ? 'Deactivate' : 'Restore') | t }}</button><button type="button" class="secondary" [disabled]="userBusyId() === user.user_id" (click)="toggleAdmin(user)">{{ (user.is_admin ? 'Remove admin' : 'Make admin') | t }}</button> } @if (user.account_type === 'trainer' || user.user_id !== auth.user()?.id) { <button type="button" class="delete-account" [disabled]="userBusyId() === user.user_id" (click)="permanentlyDelete(user)">{{ 'Delete permanently' | t }}</button> }</td></tr> }
+      </tbody></table></div>
+    } @else { <div class="empty"><h3>{{ 'No accounts found' | t }}</h3><p>{{ 'Try changing the search or filters.' | t }}</p></div> }
+  </section>
+  }
+
+  @if (activePanel() === 'applications') {
+  <section class="heading applications-heading">
+    <p class="eyebrow">{{ 'VERIFICATION' | t }}</p>
     <h1>{{ 'Trainer applications' | t }}</h1>
     <p>{{ 'Review the submitted professional details and verification documents.' | t }}</p>
   </section>
-
   @if (notice()) { <p class="notice" role="status">{{ notice() | t }}</p> }
   @if (error()) { <p class="error" role="alert">{{ error() | t }}</p> }
 
   @if (loading()) {
-    <section class="empty"><p>{{ 'Loading applications…' | t }}</p></section>
+    <section class="empty"><p>{{ 'Loading applicationsâ€¦' | t }}</p></section>
   } @else if (applications().length === 0) {
-    <section class="empty"><span aria-hidden="true">✓</span><h2>{{ 'All caught up' | t }}</h2><p>{{ 'There are no applications waiting for review.' | t }}</p><button type="button" class="secondary" (click)="load()">{{ 'Refresh' | t }}</button></section>
+    <section class="empty"><span aria-hidden="true">âœ“</span><h2>{{ 'All caught up' | t }}</h2><p>{{ 'There are no applications waiting for review.' | t }}</p><button type="button" class="secondary" (click)="load()">{{ 'Refresh' | t }}</button></section>
   } @else {
     <div class="list-heading"><span>{{ applications().length }} {{ 'pending' | t }}</span><button type="button" class="secondary" (click)="load()">{{ 'Refresh' | t }}</button></div>
     <section class="applications">
@@ -36,16 +83,18 @@
             <strong>{{ 'Verification files' | t }}</strong>
             @for (doc of application.documents; track doc.document_id) {
               <button type="button" class="document" (click)="download(application, doc)">
-                <span aria-hidden="true">↓</span><span>{{ doc.filename }}</span><small>{{ (doc.size / 1024).toFixed(0) }} KB</small>
+                <span aria-hidden="true">â†“</span><span>{{ doc.filename }}</span><small>{{ (doc.size / 1024).toFixed(0) }} KB</small>
               </button>
             }
           </div>
           <div class="actions">
             <button type="button" class="reject" [disabled]="busyId() === application.application_id" (click)="reject(application)">{{ 'Reject' | t }}</button>
-            <button type="button" class="approve" [disabled]="busyId() === application.application_id" (click)="approve(application)">{{ (busyId() === application.application_id ? 'Saving…' : 'Approve trainer') | t }}</button>
+            <button type="button" class="approve" [disabled]="busyId() === application.application_id" (click)="approve(application)">{{ (busyId() === application.application_id ? 'Savingâ€¦' : 'Approve trainer') | t }}</button>
           </div>
         </article>
       }
     </section>
   }
+  }
 </main>
+

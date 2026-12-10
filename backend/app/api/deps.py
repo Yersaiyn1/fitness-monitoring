@@ -32,7 +32,7 @@ async def get_current_user(
     if user_id is None:
         raise unauthorized
     user = await db.get(User, user_id)
-    if user is None:
+    if user is None or not user.is_active:
         raise unauthorized
     return user
 
@@ -53,7 +53,7 @@ async def get_current_admin(
     if user_id is None:
         raise unauthorized
     user = await db.get(User, user_id)
-    if user is None or not user.is_admin:
+    if user is None or not user.is_admin or not user.is_active:
         raise unauthorized
     return user
 

@@ -23,6 +23,12 @@ export interface TrainerApplication {
   rejection_reason: string | null;
 }
 
+export interface AdminUser {
+  user_id: number; full_name: string; email: string; birth_date: string;
+  is_admin: boolean; is_active: boolean; registration_date: string | null;
+  account_type?: 'member' | 'admin' | 'trainer'; training_focus?: string | null; qualification_reference?: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TrainerApplicationsService {
   private readonly http = inject(HttpClient);
@@ -34,6 +40,38 @@ export class TrainerApplicationsService {
 
   list(): Promise<TrainerApplication[]> {
     return firstValueFrom(this.http.get<TrainerApplication[]>(`${this.base}/admin/trainer-applications`));
+  }
+
+  listUsers(filters: { q?: string; role?: string; active?: string } = {}): Promise<AdminUser[]> {
+    const params = new URLSearchParams();
+    if (filters.q) params.set('q', filters.q);
+    if (filters.role) params.set('role', filters.role);
+    if (filters.active) params.set('active', filters.active);
+    return firstValueFrom(this.http.get<AdminUser[]>(`${this.base}/admin/users?${params.toString()}`));
+  }
+
+  createUser(data: { full_name: string; email: string; birth_date: string; password: string }): Promise<AdminUser> {
+    return firstValueFrom(this.http.post<AdminUser>(`${this.base}/admin/users`, data));
+  }
+
+  updateUser(id: number, data: Partial<Pick<AdminUser, 'full_name' | 'email' | 'birth_date' | 'is_admin' | 'is_active'>>): Promise<AdminUser> {
+    return firstValueFrom(this.http.patch<AdminUser>(`${this.base}/admin/users/${id}`, data));
+  }
+
+  deactivateUser(id: number): Promise<{ status: string; user_id: number }> {
+    return firstValueFrom(this.http.delete<{ status: string; user_id: number }>(`${this.base}/admin/users/${id}`));
+  }
+
+  permanentlyDeleteUser(id: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/admin/users/${id}/permanent`));
+  }
+
+  updateTrainer(id: number, data: { full_name: string; email: string; training_focus: string; qualification_reference: string }): Promise<unknown> {
+    return firstValueFrom(this.http.patch(`${this.base}/admin/trainers/${id}`, data));
+  }
+
+  deleteTrainer(id: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/admin/trainers/${id}`));
   }
 
   approve(id: number): Promise<TrainerApplication> {
